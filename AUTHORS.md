@@ -1,7 +1,9 @@
-Listes membres :
+# Contributeurs
 
-\- Arkam;        Rayane;        22221796;       @arkam
+Projet universitaire réalisé en équipe.
 
-\- Gebrayel;     Maroun;        22218173;       @gebrayel
+- Rayane Arkam — `@arkam`
+- Maroun Gebrayel — `@gebrayel`
+- Paul Nabti — `@nabti`
 
-\- Nabti;        Paul;          22202298;       @nabti
+Les identifiants administratifs universitaires ne sont pas nécessaires à la présentation publique du projet.

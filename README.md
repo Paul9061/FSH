@@ -1,93 +1,104 @@
-        # SHELL_ARKAM_NABTI_GEBRAYEL
+# FSH — Mini-shell Unix en C
 
+> Projet universitaire réalisé en équipe : un interpréteur de commandes Unix simplifié, développé en C pour explorer les processus, les descripteurs de fichiers et l'exécution de commandes sous Linux.
 
+## Objectif
 
-## Getting started
+FSH met en pratique plusieurs mécanismes fondamentaux des systèmes Unix : création de processus avec `fork()`, exécution de programmes avec `execvp()`, communication entre processus avec `pipe()`, redirection de flux via `dup2()` et récupération des codes de retour.
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+Il s'agit d'un **projet pédagogique**, et non d'un shell POSIX complet ou d'un interpréteur destiné à un usage en production.
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+## Fonctionnalités implémentées
 
-## Add your files
+- Exécution de commandes externes (`execvp`).
+- Commandes internes, notamment `cd`, `pwd`, `exit` et `ftype`.
+- Pipelines reliant plusieurs commandes avec `|`.
+- Redirections d'entrée, de sortie et d'erreurs (`<`, `>`, `>|`, `>>`, `2>`, `2>|`, `2>>`).
+- Enchaînement de commandes séparées par `;`.
+- Structures de contrôle `if` et `for` spécifiques à ce mini-shell.
+- Invite interactive avec GNU Readline et historique des commandes.
 
-- [ ] [Create](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#create-a-file) or [upload](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#upload-a-file) files
-- [ ] [Add files using the command line](https://docs.gitlab.com/ee/gitlab-basics/add-file.html#add-a-file-using-the-command-line) or push an existing Git repository with the following command:
+**Attention :** la syntaxe de certaines redirections n'est pas identique à Bash. Dans ce projet, `>` refuse d'écraser un fichier existant, tandis que `>|` autorise son remplacement.
 
+## Environnement et compilation
+
+Prérequis : **Linux**, un compilateur **GCC**, **make** et la bibliothèque de développement **GNU Readline**.
+
+Sur Debian / Ubuntu :
+
+```bash
+sudo apt update
+sudo apt install build-essential libreadline-dev
 ```
-cd existing_repo
-git remote add origin https://moule.informatique.univ-paris-diderot.fr/nabti/shell_arkam_nabti_gebrayel.git
-git branch -M main
-git push -uf origin main
+
+Sur Fedora :
+
+```bash
+sudo dnf install gcc make readline-devel
 ```
 
-## Integrate with your tools
+Cloner puis compiler :
 
-- [ ] [Set up project integrations](https://moule.informatique.univ-paris-diderot.fr/nabti/shell_arkam_nabti_gebrayel/-/settings/integrations)
+```bash
+git clone https://github.com/Paul9061/FSH.git
+cd FSH
+make
+./fsh
+```
 
-## Collaborate with your team
+Nettoyer les objets compilés :
 
-- [ ] [Invite team members and collaborators](https://docs.gitlab.com/ee/user/project/members/)
-- [ ] [Create a new merge request](https://docs.gitlab.com/ee/user/project/merge_requests/creating_merge_requests.html)
-- [ ] [Automatically close issues from merge requests](https://docs.gitlab.com/ee/user/project/issues/managing_issues.html#closing-issues-automatically)
-- [ ] [Enable merge request approvals](https://docs.gitlab.com/ee/user/project/merge_requests/approvals/)
-- [ ] [Set auto-merge](https://docs.gitlab.com/ee/user/project/merge_requests/merge_when_pipeline_succeeds.html)
+```bash
+make clean
+# ou : make distclean
+```
 
-## Test and Deploy
+## Exemples d'utilisation
 
-Use the built-in continuous integration in GitLab.
+Une fois dans `./fsh`, quelques commandes simples à essayer :
 
-- [ ] [Get started with GitLab CI/CD](https://docs.gitlab.com/ee/ci/quick_start/index.html)
-- [ ] [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/ee/user/application_security/sast/)
-- [ ] [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/ee/topics/autodevops/requirements.html)
-- [ ] [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/ee/user/clusters/agent/)
-- [ ] [Set up protected environments](https://docs.gitlab.com/ee/ci/environments/protected_environments.html)
+```text
+pwd
+ls
+ls | wc -l
+echo bonjour >| exemple.txt
+cat < exemple.txt
+exit
+```
 
-***
+Ces exemples sont **indicatifs** : il n'existe pas encore de suite de tests automatisés validant systématiquement leur comportement.
 
-# Editing this README
+## Organisation du code
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+| Chemin | Responsabilité principale |
+| --- | --- |
+| `src/fsh.c` | Boucle interactive, Readline et gestion des signaux |
+| `src/command_parser.c` | Découpage des commandes et prise en compte des blocs |
+| `src/command_executor.c` | Exécution interne/externe, processus, pipelines |
+| `src/redirections.c` | Analyse et application des redirections |
+| `src/commandes_internes.c` | Commandes internes |
+| `src/commandes_structurees.c` | Structures conditionnelles |
+| `src/for.c` | Boucles et parcours de répertoires |
+| `src/prompt.c` | Affichage de l'invite |
+| `include/` | En-têtes des modules |
+| `Makefile` | Compilation du programme |
 
-## Suggestions for a good README
+Une description plus détaillée est disponible dans [Architecture.md](Architecture.md).
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+## État du projet et limites
 
-## Name
-Choose a self-explaining name for your project.
+Le dépôt correspond à un travail universitaire. L'analyse initiale du code a identifié des améliorations nécessaires avant de le qualifier de robuste :
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+- Corriger la gestion mémoire lors du découpage de redirections accolées à leur fichier.
+- Gérer les lignes vides ou composées uniquement d'espaces.
+- Renforcer les vérifications des limites de tableaux et des erreurs système.
+- Ajouter des tests unitaires et des tests d'intégration (commandes, pipes, redirections, signaux).
+- Vérifier le comportement avec les sanitizers et un analyseur statique.
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+L'interpréteur ne prétend pas couvrir toutes les règles de parsing, d'expansion ou de citation d'un shell POSIX.
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+La feuille de route proposée se trouve dans [docs/ROADMAP.md](docs/ROADMAP.md).
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+## Travail en équipe
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
-
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
-
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
-
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
-
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
-
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
-
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
-
-## License
-For open source projects, say how it is licensed.
-
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+Projet réalisé dans le cadre de la licence Informatique, avec plusieurs contributeurs. Voir [AUTHORS.md](AUTHORS.md) pour les crédits.
