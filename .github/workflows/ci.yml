@@ -1,0 +1,28 @@
+name: Build and smoke-test FSH
+
+on:
+  push:
+    branches: ["fix/shell-safety-and-tests"]
+  pull_request:
+    paths:
+      - "src/**"
+      - "include/**"
+      - "Makefile"
+      - "tests/**"
+      - ".github/workflows/ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install compiler and Readline
+        run: sudo apt-get update && sudo apt-get install -y build-essential libreadline-dev
+      - name: Compile FSH
+        run: make
+      - name: Smoke tests
+        run: bash tests/smoke.sh
