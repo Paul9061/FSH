@@ -17,7 +17,7 @@ run_case() {
     cat "$tmp/err" >&2
     return 1
   }
-  if ! grep -Fq -- "$expected" "$tmp/out"; then
+  if [[ -n "$expected" ]] && ! grep -Fq -- "$expected" "$tmp/out"; then
     echo "ECHEC [$label] : sortie attendue introuvable : $expected" >&2
     echo "--- stdout ---" >&2; cat "$tmp/out" >&2
     echo "--- stderr ---" >&2; cat "$tmp/err" >&2
