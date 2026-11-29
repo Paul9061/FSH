@@ -90,6 +90,11 @@ static void run_subcommand_in_child(char **args, int arg_count) {
         _exit(1);
     }
 
+    // Une redirection seule ne contient pas de commande à exécuter.
+    if (arg_count == 0 || args[0] == NULL) {
+        _exit(0);
+    }
+
     // Commandes internes
     if (strcmp(args[0], "cd") == 0) {
         _exit(1); // "cd" ne se fait pas dans un sous-processus
@@ -204,6 +209,12 @@ static void execute_single_command(char **args, int arg_count) {
     }
     if (errfile && appliqueRedirection(err_type, errfile) != 0) {
         last_exit_status = 1; goto restore_fds;
+    }
+
+    // Une ligne composée uniquement de redirections est valide.
+    if (arg_count == 0 || args[0] == NULL) {
+        last_exit_status = 0;
+        goto restore_fds;
     }
 
     // Commandes internes directes
@@ -397,6 +408,10 @@ int process_command(const char *input) {
     // On split par ; via split_commands
     char *commands[100];
     int command_count = split_commands(input, commands, 100);
+    if (command_count < 0) {
+        last_exit_status = 1;
+        return last_exit_status;
+    }
 
     for (int i = 0; i < command_count; i++) {
         char *input_copy = strdup(commands[i]);
@@ -412,6 +427,12 @@ int process_command(const char *input) {
                 token = strtok(NULL, " ");
             }
             args[arg_count] = NULL;
+        }
+
+        // Ignore les commandes ne contenant que des espaces.
+        if (arg_count == 0) {
+            free(input_copy);
+            continue;
         }
 
         // expand_variables_in_args(args, arg_count);
