@@ -84,33 +84,30 @@ int appliqueRedirection(TypeDeRedirection type, const char *filename) {
 }
 
 
-static int split_redirection_token(const char *token, char *redir_str, char *filename_str) {
-    // On liste les opérateurs du plus long au plus court pour repérer
-    // "2>>", "2>|", "2>", ">>", ">|", ">", "<"
-    static const char *ops[] = {
-        "2>>", "2>|", "2>", ">>", ">|", ">", "<"
-    };
-    const int nb_ops = sizeof(ops)/sizeof(ops[0]);
-
-    for (int i = 0; i < nb_ops; i++) {
-        size_t len = strlen(ops[i]);
-        if (strncmp(token, ops[i], len) == 0) {
-            // L'argument commence par ex. ">>"
-            const char *rest = token + len;  // le reste
-            if (*rest == '\0') {
-                return 0; 
-            }
-            strcpy(redir_str, ops[i]);
-            strcpy(filename_str, rest);
+/*
+ * Reconnaît les redirections, avec ou sans espace entre l'opérateur
+ * et le nom de fichier. Les arguments pointent vers le tampon de la
+ * commande initiale : on ne doit donc pas les free() ici.
+ */
+static int redirection_prefix(const char *token,
+                              TypeDeRedirection *type, size_t *op_len)
+{
+    static const char *ops[] = {"2>>", "2>|", "2>", ">>", ">|", ">", "<"};
+    for (size_t j = 0; j < sizeof(ops) / sizeof(ops[0]); ++j) {
+        size_t n = strlen(ops[j]);
+        if (strncmp(token, ops[j], n) == 0) {
+            *type = getTypeRed(ops[j]);
+            *op_len = n;
             return 1;
         }
     }
-    return 0; // pas un token collé
+    return 0;
 }
 
 int manage_redirections(char **args, int *arg_count,
                         char **infile, char **outfile, char **errfile,
-                        TypeDeRedirection *out_type, TypeDeRedirection *err_type)
+                        TypeDeRedirection *out_type,
+                        TypeDeRedirection *err_type)
 {
     *infile = NULL;
     *outfile = NULL;
@@ -118,95 +115,72 @@ int manage_redirections(char **args, int *arg_count,
     *out_type = REDIR_INCONNU;
     *err_type = REDIR_INCONNU;
 
-    for (int i = 0; i < *arg_count; i++) {
-        char redir_str[10];
-        char filename_str[PATH_MAX];
-
-        redir_str[0] = '\0';
-        filename_str[0] = '\0';
-
-        if (split_redirection_token(args[i], redir_str, filename_str)) {
-            char *old_token = args[i];
-
-            // On remplace args[i] par l'opérateur pur
-            args[i] = strdup(redir_str);
-
-            // On insère un nouveau token (le filename) juste après i
-            (*arg_count)++;
-            // Décaler la fin du tableau
-            for (int k = *arg_count; k > i+1; k--) {
-                args[k] = args[k-1];
-            }
-            // Placer le nom de fichier
-            args[i+1] = strdup(filename_str);
-
-            // Libérer l'ancien token si besoin
-            free(old_token);
-
-            // on avance i (pour ne pas re-scinder le nouveau token)
-            i++;
+    for (int i = 0; i < *arg_count;) {
+        TypeDeRedirection type;
+        size_t op_len = 0;
+        if (!redirection_prefix(args[i], &type, &op_len)) {
+            ++i;
+            continue;
         }
-    }
 
-    for (int i = 0; i < *arg_count; i++) {
-        TypeDeRedirection redir = getTypeRed(args[i]);
-        if (redir != REDIR_INCONNU) {
-            // Vérif qu'il y ait un fichier après
-            if (i + 1 >= *arg_count) {
+        /* Le nom peut être dans le même token (">fichier")
+           ou dans le token suivant ("> fichier"). */
+        char *filename = args[i] + op_len;
+        int consumed = 1;
+        if (*filename == '\0') {
+            if (i + 1 >= *arg_count || args[i + 1] == NULL ||
+                args[i + 1][0] == '\0') {
                 errno = EINVAL;
                 perror("Redirection sans fichier");
                 return 1;
             }
-
-            char *filename = args[i + 1];
-            switch (redir) {
-                case REDIR_INPUT:
-                    if (*infile != NULL) {
-                        errno = EEXIST;
-                        perror("Redirection input multiple");
-                        return 1;
-                    }
-                    *infile = filename;
-                    break;
-
-                case REDIR_OUTPUT:
-                case REDIR_FORCE_OUTPUT:
-                case REDIR_APPEND_OUTPUT:
-                    if (*outfile != NULL && strcmp(*outfile, filename) != 0) {
-                        errno = EEXIST;
-                        perror("Redirection output multiple");
-                        return 1;
-                    }
-                    *outfile = filename;
-                    *out_type = redir;
-                    break;
-
-                case REDIR_ERROR:
-                case REDIR_FORCE_ERROR:
-                case REDIR_APPEND_ERROR:
-                    if (*errfile != NULL && strcmp(*errfile, filename) != 0) {
-                        errno = EEXIST;
-                        perror("Redirection error multiple");
-                        return 1;
-                    }
-                    *errfile = filename;
-                    *err_type = redir;
-                    break;
-
-                default:
-                    errno = EINVAL;
-                    perror("Redirection inconnue");
-                    return 1;
-            }
-
-            // Supprimer les 2 tokens (redir + fichier) du tableau
-            memmove(&args[i], &args[i + 2], 
-                    (*arg_count - i - 2) * sizeof(char *));
-            *arg_count -= 2;
-            args[*arg_count] = NULL;
-            i--;
+            filename = args[i + 1];
+            consumed = 2;
         }
-    }
 
+        switch (type) {
+            case REDIR_INPUT:
+                if (*infile != NULL) {
+                    errno = EEXIST;
+                    perror("Redirection input multiple");
+                    return 1;
+                }
+                *infile = filename;
+                break;
+            case REDIR_OUTPUT:
+            case REDIR_FORCE_OUTPUT:
+            case REDIR_APPEND_OUTPUT:
+                if (*outfile != NULL && strcmp(*outfile, filename) != 0) {
+                    errno = EEXIST;
+                    perror("Redirection output multiple");
+                    return 1;
+                }
+                *outfile = filename;
+                *out_type = type;
+                break;
+            case REDIR_ERROR:
+            case REDIR_FORCE_ERROR:
+            case REDIR_APPEND_ERROR:
+                if (*errfile != NULL && strcmp(*errfile, filename) != 0) {
+                    errno = EEXIST;
+                    perror("Redirection error multiple");
+                    return 1;
+                }
+                *errfile = filename;
+                *err_type = type;
+                break;
+            case REDIR_INCONNU:
+            default:
+                errno = EINVAL;
+                perror("Redirection inconnue");
+                return 1;
+        }
+
+        /* Supprimer l'opérateur (et éventuellement le nom séparé),
+           en déplaçant également le pointeur NULL de fin. */
+        memmove(&args[i], &args[i + consumed],
+                (size_t)(*arg_count - i - consumed + 1) * sizeof(*args));
+        *arg_count -= consumed;
+    }
     return 0;
 }
